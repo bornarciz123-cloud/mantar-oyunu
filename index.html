@@ -1,0 +1,2000 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Süper Mantar: Fire Adventure</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts - Press Start 2P (Retro Piksel Fontu) -->
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Press Start 2P', monospace;
+            background-color: #050b14;
+            image-rendering: pixelated;
+        }
+        .no-select {
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+    </style>
+</head>
+<body class="overflow-hidden h-screen w-screen flex flex-col items-center justify-center text-white select-none">
+
+    <!-- Oyun Çerçevesi (Arcade Kabini Esintili) -->
+    <div class="relative w-full max-w-4xl p-4 bg-gray-900 border-8 border-yellow-500 rounded-3xl shadow-2xl flex flex-col items-center">
+        
+        <!-- Üst Retro Bilgi Çubuğu (HUD) -->
+        <div class="w-full flex justify-between items-center px-4 py-2 mb-2 bg-gray-800 rounded-lg border-4 border-gray-700 text-[10px] md:text-xs">
+            <div>SKOR: <span id="scoreText" class="text-yellow-400">0</span></div>
+            <div>BÖLÜM: <span id="zoneText" class="text-blue-400">1</span></div>
+            <div>EN YÜKSEK: <span id="highScoreText" class="text-green-400">0</span></div>
+            <div>CAN: <span id="livesText" class="text-red-500">❤️❤️❤️</span></div>
+        </div>
+
+        <!-- Canvas Alanı ve Arayüz Ekranları -->
+        <div class="relative overflow-hidden rounded-lg border-4 border-white bg-blue-900 w-full aspect-[2/1]">
+            <canvas id="gameCanvas" width="800" height="400" class="w-full h-full block"></canvas>
+
+            <!-- GİRİŞ EKRANI -->
+            <div id="startScreen" class="absolute inset-0 bg-black/85 flex flex-col items-center justify-center p-6 text-center z-10">
+                <h1 class="text-xl md:text-2xl text-yellow-400 font-extrabold mb-3 animate-bounce">SÜPER MANTAR 2.0</h1>
+                <p class="text-[9px] md:text-xs text-gray-300 max-w-lg mb-4 leading-relaxed">
+                    Tuğlalardan mantarı çıkar ve büyü! Büyük halindeyken kutulardan **Ateş Mantarı** çıkar ve Ateş Gücü kazan! <b>CTRL</b> tuşuyla alev topları fırlatarak düşmanları yok et!
+                </p>
+                <div class="text-[8px] md:text-[10px] text-gray-400 mb-4 space-y-1">
+                    <p>⌨️ Yön Tuşları: Hareket Et | ⬇️ Boruya Gir (Gizli Oda)</p>
+                    <p>⌨️ Boşluk / Yukarı Ok: Zıpla | <b>⌨️ Sol/Sağ CTRL: Alev Topu Fırlat</b></p>
+                    <p>📱 Mobil: Sağdaki kırmızı butonu alev fırlatmak ve zıplamak için kullanın</p>
+                </div>
+                <button onclick="startGame()" class="px-5 py-2.5 bg-green-500 hover:bg-green-400 text-white font-bold border-4 border-green-700 hover:scale-105 active:scale-95 transition-all text-xs rounded">
+                    OYUNU BAŞLAT
+                </button>
+            </div>
+
+            <!-- GEÇİŞ EKRANI (BÖLÜM) -->
+            <div id="transitionScreen" class="absolute inset-0 bg-black flex flex-col items-center justify-center p-6 text-center z-20 hidden">
+                <h2 id="transitionTitle" class="text-lg md:text-xl text-yellow-400 font-bold mb-4 animate-pulse">BÖLÜM 2: YERALTI MAĞARASI</h2>
+                <p class="text-xs text-gray-300">KALAN CAN: <span id="transitionLives" class="text-red-500">❤️❤️❤️</span></p>
+            </div>
+
+            <!-- GAME OVER EKRANI -->
+            <div id="gameOverScreen" class="absolute inset-0 bg-black/90 flex flex-col items-center justify-center p-6 text-center z-10 hidden">
+                <h2 class="text-2xl text-red-600 font-extrabold mb-4 animate-pulse">OYUN BİTTİ</h2>
+                <p class="text-xs text-gray-300 mb-6">Skorunuz: <span id="finalScore" class="text-yellow-400">0</span></p>
+                <button onclick="restartGame()" class="px-6 py-3 bg-red-600 hover:bg-red-500 text-white font-bold border-4 border-red-800 hover:scale-105 active:scale-95 transition-all text-xs rounded">
+                    TEKRAR DENE
+                </button>
+            </div>
+
+            <!-- BÖLÜM TAMAMLANDI EKRANI -->
+            <div id="victoryScreen" class="absolute inset-0 bg-black/90 flex flex-col items-center justify-center p-6 text-center z-10 hidden">
+                <h2 class="text-2xl text-yellow-400 font-extrabold mb-4 animate-bounce">MÜKEMMEL ZAFER!</h2>
+                <p class="text-xs text-green-400 mb-2">TÜM BÖLÜMLERİ BAŞARIYLA TAMAMLADINIZ!</p>
+                <p class="text-xs text-gray-300 mb-6">Toplam Skor: <span id="victoryScore" class="text-yellow-300">0</span></p>
+                <button onclick="restartGame()" class="px-6 py-3 bg-yellow-500 hover:bg-yellow-400 text-black font-bold border-4 border-yellow-700 hover:scale-105 active:scale-95 transition-all text-xs rounded">
+                    YENİDEN OYNA
+                </button>
+            </div>
+
+            <!-- Duraklatma Paneli -->
+            <div id="pauseOverlay" class="absolute inset-0 bg-black/50 flex items-center justify-center z-10 hidden">
+                <span class="text-sm bg-gray-900 border-4 border-white px-5 py-2.5 rounded">DURAKLATILDI</span>
+            </div>
+        </div>
+
+        <!-- Mobil Ekran Dokunmatik Kontrolleri -->
+        <div id="touchControls" class="w-full mt-4 grid grid-cols-4 gap-2 px-1 select-none no-select">
+            <button id="btnLeft" class="bg-gray-700 active:bg-gray-500 border-b-4 border-gray-900 py-3.5 rounded-xl flex items-center justify-center active:translate-y-1 transition-all">
+                <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M15 19l-7-7 7-7" />
+                </svg>
+            </button>
+            <button id="btnRight" class="bg-gray-700 active:bg-gray-500 border-b-4 border-gray-900 py-3.5 rounded-xl flex items-center justify-center active:translate-y-1 transition-all">
+                <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M9 5l7 7-7 7" />
+                </svg>
+            </button>
+            <button id="btnDown" class="bg-yellow-600 active:bg-yellow-500 border-b-4 border-yellow-800 py-3.5 rounded-xl flex flex-col items-center justify-center active:translate-y-1 transition-all font-bold text-[8px]">
+                <svg class="w-4 h-4 text-white mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7" />
+                </svg>
+                BORU / S
+            </button>
+            <div class="grid grid-cols-2 gap-1">
+                <button id="btnFire" class="bg-orange-600 active:bg-orange-500 border-b-4 border-orange-900 py-3.5 rounded-full flex items-center justify-center active:translate-y-1 transition-all font-bold text-xs shadow-lg text-white">
+                    ATEŞ
+                </button>
+                <button id="btnJump" class="bg-red-600 active:bg-red-500 border-b-4 border-red-950 py-3.5 rounded-full flex items-center justify-center active:translate-y-1 transition-all font-bold text-xs shadow-lg text-white">
+                    ZIPLA
+                </button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    let score = 0;
+    let lives = 3;
+    let currentLevel = 1; // 1: Overworld, 2: Underground Cave
+    let highScore = localStorage.getItem("superMantarHighScore") || 0;
+    document.getElementById("highScoreText").innerText = highScore;
+
+    let gameState = "START"; 
+    let isPaused = false;
+    let shakeTimer = 0; 
+    let isUnderground = false; // Level 1'in gizli odasında veya tamamen Level 2'deyken true olur
+    
+    const camera = { x: 0 };
+    const fireballs = []; // Aktif alev topları dizisi
+    let shootCooldown = 0; // Ateş etme bekleme süresi
+
+    // Retro ses sentezleyici motoru
+    function playRetroSound(type) {
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        switch (type) {
+            case 'coin':
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(987.77, now); 
+                osc.frequency.setValueAtTime(1318.51, now + 0.08); 
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                osc.start(now); osc.stop(now + 0.25);
+                break;
+            case 'jump':
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(120, now);
+                osc.frequency.exponentialRampToValueAtTime(550, now + 0.22);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+                osc.start(now); osc.stop(now + 0.22);
+                break;
+            case 'bump':
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(120, now);
+                osc.frequency.linearRampToValueAtTime(60, now + 0.12);
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+                osc.start(now); osc.stop(now + 0.12);
+                break;
+            case 'stomp':
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(140, now);
+                osc.frequency.linearRampToValueAtTime(40, now + 0.15);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                osc.start(now); osc.stop(now + 0.15);
+                break;
+            case 'pipe':
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.linearRampToValueAtTime ? osc.frequency.linearRampToValueAtTime(120, now + 0.35) : null;
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                osc.start(now); osc.stop(now + 0.35);
+                break;
+            case 'powerup_spawns':
+                const notes = [330, 392, 659, 523];
+                notes.forEach((freq, idx) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.connect(g); g.connect(audioCtx.destination);
+                    o.type = 'sine';
+                    o.frequency.setValueAtTime(freq, now + idx * 0.08);
+                    g.gain.setValueAtTime(0.05, now + idx * 0.08);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.08);
+                    o.start(now + idx * 0.08); o.stop(now + idx * 0.08 + 0.08);
+                });
+                break;
+            case 'powerup_collect':
+                const collectScale = [330, 440, 554, 659, 880];
+                collectScale.forEach((freq, idx) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.connect(g); g.connect(audioCtx.destination);
+                    o.type = 'triangle';
+                    o.frequency.setValueAtTime(freq, now + idx * 0.06);
+                    g.gain.setValueAtTime(0.08, now + idx * 0.06);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.09);
+                    o.start(now + idx * 0.06); o.stop(now + idx * 0.06 + 0.09);
+                });
+                break;
+            case 'fireball':
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(450, now);
+                osc.frequency.exponentialRampToValueAtTime(900, now + 0.08);
+                gain.gain.setValueAtTime(0.07, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                osc.start(now); osc.stop(now + 0.08);
+                break;
+            case 'shrink':
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(500, now);
+                osc.frequency.linearRampToValueAtTime(80, now + 0.25);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                osc.start(now); osc.stop(now + 0.25);
+                break;
+            case 'gameover':
+                const sadTune = [440, 392, 349, 293];
+                sadTune.forEach((freq, idx) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.connect(g); g.connect(audioCtx.destination);
+                    o.type = 'sawtooth';
+                    o.frequency.setValueAtTime(freq, now + idx * 0.16);
+                    g.gain.setValueAtTime(0.08, now + idx * 0.16);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.3);
+                    o.start(now + idx * 0.16); o.stop(now + idx * 0.16 + 0.3);
+                });
+                break;
+            case 'levelclear':
+                const fanfares = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.50];
+                fanfares.forEach((freq, idx) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.connect(g); g.connect(audioCtx.destination);
+                    o.type = 'sine';
+                    o.frequency.setValueAtTime(freq, now + idx * 0.09);
+                    g.gain.setValueAtTime(0.08, now + idx * 0.09);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.22);
+                    o.start(now + idx * 0.09); o.stop(now + idx * 0.09 + 0.22);
+                });
+                break;
+        }
+    }
+
+    // Parçacık (Particle) Sistemi
+    const particles = [];
+    function addParticles(x, y, color, count = 5) {
+        for (let i = 0; i < count; i++) {
+            particles.push({
+                x: x,
+                y: y,
+                vx: (Math.random() - 0.5) * 4,
+                vy: (Math.random() - 0.5) * 4 - 2,
+                size: Math.random() * 3 + 2,
+                color: color,
+                alpha: 1,
+                decay: 0.02 + Math.random() * 0.02
+            });
+        }
+    }
+
+    function updateAndDrawParticles() {
+        ctx.save();
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.alpha -= p.decay;
+            if (p.alpha <= 0) {
+                particles.splice(i, 1);
+            } else {
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.fillRect(p.x, p.y, p.size, p.size);
+            }
+        }
+        ctx.restore();
+    }
+
+    function triggerShake(intensity) {
+        shakeTimer = intensity;
+    }
+
+    const player = { 
+        x: 50, 
+        y: 300, 
+        w: 30, 
+        h: 35, 
+        dx: 0, 
+        dy: 0, 
+        speed: 0.16,      
+        maxSpeed: 1.6,    
+        jumpForce: 6.75, // Yumuşatılmış süzülen nostaljik zıplama
+        grounded: false,
+        facing: 'right', 
+        isBig: false,
+        isFire: false,    // Ateş Mario durumu
+        isDying: false,   
+        deathTimer: 0,
+        invulnerableFrames: 0,
+        transformingFrames: 0,
+        completedLevel: false,
+        slideOnPole: false,
+        walkToCastle: false,
+        isWarping: false,
+        warpDir: 'down',
+        warpTimer: 0,
+        warpTargetX: 0,
+        warpTargetY: 0,
+        warpTargetZone: 'overworld'
+    };
+
+    const mushroom = {
+        x: 0,
+        y: 0,
+        w: 20,
+        h: 20,
+        dx: 0.75, // Yavaşlatılmış dengeli süzülen hız
+        dy: 0,
+        active: false,
+        type: 'super', // 'super' (büyütme) veya 'fire' (ateş mantarı/çiçeği)
+        state: 'inactive', // 'inactive', 'emerging', 'launched'
+        emergeY: 0,        
+        collectibleTimer: 0
+    };
+    
+    // --- SEVİYE HARİTA VERİLERİ VE YAPILARI ---
+    let platforms = [];
+    let spikes = [];
+    let bricks = [];
+    let secretUndergroundBricks = []; // Yeraltı altın mağarası için ayrı tuğlalar
+    let coins = [];
+    let pipes = [];
+    let enemies = [];
+    
+    let overworldPipes = [
+        { x: 620, y: 260, w: 50, h: 90, isWarp: true, targetZone: 'underground', warpX: 105, warpY: 240 },
+        { x: 1800, y: 280, w: 50, h: 70, isWarp: false },
+        { x: 1150, y: 290, w: 50, h: 60, hasPlant: true, plantY: 0, plantTimer: 0, plantAlive: true },
+        { x: 2350, y: 290, w: 50, h: 60, hasPlant: true, plantY: 0, plantTimer: 60, plantAlive: true }, 
+        { x: 3150, y: 290, w: 50, h: 60, hasPlant: true, plantY: 0, plantTimer: 120, plantAlive: true }
+    ];
+
+    let undergroundPlatforms = [
+        { x: 0, y: 350, w: 800, h: 50 }, 
+        { x: 0, y: 0, w: 40, h: 400 },   
+        { x: 760, y: 0, w: 40, h: 400 },  
+        { x: 0, y: 0, w: 800, h: 40 },   
+        { x: 150, y: 240, w: 200, h: 25 },
+        { x: 420, y: 180, w: 220, h: 25 }
+    ];
+
+    let undergroundCoins = [
+        { x: 180, y: 200, collected: false }, { x: 220, y: 200, collected: false }, { x: 260, y: 200, collected: false },
+        { x: 300, y: 200, collected: false }, { x: 450, y: 140, collected: false }, { x: 490, y: 140, collected: false },
+        { x: 530, y: 140, collected: false }, { x: 570, y: 140, collected: false }, { x: 360, y: 310, collected: false },
+        { x: 400, y: 310, collected: false }
+    ];
+
+    const undergroundExitPipe = { x: 670, y: 270, w: 50, h: 80, isWarp: true, targetZone: 'overworld', warpX: 1825, warpY: 280 };
+
+    const flagpole = { x: 4000, y: 150, h: 200 };
+    let flagY = flagpole.y + 10;
+    const castle = { x: 4120, y: 230, w: 110, h: 120 };
+
+    // Arka plan elemanları
+    const clouds = [];
+    for (let i = 0; i < 20; i++) {
+        clouds.push({
+            x: Math.random() * 4600,
+            y: Math.random() * 120 + 10,
+            opacity: 0.3 + Math.random() * 0.4,
+            parallax: 0.15 + Math.random() * 0.25,
+            driftSpeed: 0.01 + Math.random() * 0.03, 
+            circles: [
+                { rx: 0, ry: 0, r: 25 + Math.random() * 15 },
+                { rx: 25 + Math.random() * 15, ry: -8 - Math.random() * 5, r: 35 + Math.random() * 15 },
+                { rx: 60 + Math.random() * 15, ry: 0, r: 30 + Math.random() * 10 }
+            ]
+        });
+    }
+
+    const backgroundHills = [];
+    for(let i = 0; i < 25; i++) {
+        backgroundHills.push({
+            x: i * 280 - 100 + Math.random() * 80, 
+            w: 350 + Math.random() * 150,
+            h: 120 + Math.random() * 80,
+            color: i % 2 === 0 ? "#1B5E20" : "#2E7D32"
+        });
+    }
+
+    // Yeraltı Mağarası için Arka Plan Sütunları (Pillars)
+    const backgroundPillars = [];
+    for(let i = 0; i < 30; i++) {
+        backgroundPillars.push({
+            x: i * 200 + Math.random() * 50,
+            w: 40 + Math.random() * 30,
+            h: 400,
+            color: i % 2 === 0 ? "#141d2f" : "#1a253c"
+        });
+    }
+
+    // Soru kutuları ve kırılabilir tuğla gruplarını dinamik oluşturan fonksiyon
+    function generateDynamicBricks(templates) {
+        const generatedList = [];
+        templates.forEach(qb => {
+            const groupSize = Math.floor(Math.random() * 2) + 2; 
+            const qbIndex = Math.floor(Math.random() * groupSize); 
+            const safeIndex = (qbIndex >= 0 && qbIndex < groupSize) ? qbIndex : 0;
+            
+            for (let i = 0; i < groupSize; i++) {
+                const offset = i - safeIndex; 
+                const blockX = qb.x + (offset * qb.w);
+                
+                if (offset === 0) {
+                    generatedList.push({
+                        x: blockX,
+                        y: qb.y,
+                        w: qb.w,
+                        h: qb.h,
+                        hits: qb.type === 'super' ? 1 : 3,
+                        glowTimer: 0,
+                        type: qb.type,
+                        bounceY: 0,
+                        broken: false
+                    });
+                } else {
+                    generatedList.push({
+                        x: blockX,
+                        y: qb.y,
+                        w: qb.w,
+                        h: qb.h,
+                        hits: 1,
+                        glowTimer: 0,
+                        type: 'breakable',
+                        bounceY: 0,
+                        broken: false
+                    });
+                }
+            }
+        });
+        return generatedList;
+    }
+
+    // Seviyeleri Yükleyen Fonksiyon (Dinamik Harita Atayıcı)
+    function loadLevel(levelNum) {
+        currentLevel = levelNum;
+        isUnderground = (levelNum === 2);
+        
+        // Gizli odadaki altınların toplanma durumunu sıfırla!
+        undergroundCoins.forEach(coin => {
+            coin.collected = false;
+        });
+
+        if (levelNum === 1) {
+            // --- BÖLÜM 1 ---
+            platforms = [
+                { x: 0, y: 350, w: 400, h: 50 },    
+                { x: 470, y: 300, w: 150, h: 20 },  
+                { x: 740, y: 250, w: 150, h: 20 },  
+                { x: 1010, y: 290, w: 150, h: 20 }, 
+                { x: 1280, y: 240, w: 250, h: 20 }, 
+                { x: 1650, y: 280, w: 150, h: 20 }, 
+                { x: 1920, y: 350, w: 500, h: 50 }, 
+                { x: 2490, y: 300, w: 200, h: 20 }, 
+                { x: 2810, y: 250, w: 150, h: 20 }, 
+                { x: 3080, y: 290, w: 250, h: 20 }, 
+                { x: 3450, y: 350, w: 850, h: 50 }  
+            ];
+
+            spikes = [
+                { x: 550, y: 280, w: 40, h: 20 },   
+                { x: 1400, y: 220, w: 42, h: 20 },  
+                { x: 2590, y: 280, w: 40, h: 20 },  
+                { x: 3200, y: 270, w: 42, h: 20 }   
+            ];
+
+            coins = [
+                { x: 200, y: 320, collected: false }, { x: 490, y: 270, collected: false },
+                { x: 840, y: 220, collected: false }, { x: 1110, y: 260, collected: false },
+                { x: 1320, y: 210, collected: false }, { x: 1750, y: 250, collected: false },
+                { x: 2150, y: 320, collected: false }, { x: 2700, y: 270, collected: false },
+                { x: 2910, y: 220, collected: false }, { x: 3110, y: 260, collected: false },
+                { x: 3650, y: 320, collected: false }
+            ];
+
+            // Üst dünya tuğla şablonu (Soru tuğlaları basılacak zeminlerden 80px yukarı hizalandı!)
+            const baseQuestionBlocks = [
+                { x: 180, y: 230, w: 35, h: 35, type: 'coin' },
+                { x: 860, y: 130, w: 35, h: 35, type: 'coin' },
+                { x: 1080, y: 170, w: 35, h: 35, type: 'super' }, 
+                { x: 2100, y: 230, w: 35, h: 35, type: 'coin' },
+                { x: 2910, y: 130, w: 35, h: 35, type: 'coin' }
+            ];
+            bricks = generateDynamicBricks(baseQuestionBlocks);
+
+            // Gizli Yeraltı Odası için özel izole edilmiş tuğlalar
+            // İkinci tuğla bloğunun yüksekliği (y: 100 yerine y: 60) zıplama alanı için yukarı taşındı.
+            const secretQuestionBlocks = [
+                { x: 250, y: 140, w: 35, h: 35, type: 'coin' },
+                { x: 500, y: 60, w: 35, h: 35, type: 'coin' }
+            ];
+            secretUndergroundBricks = generateDynamicBricks(secretQuestionBlocks);
+
+            pipes = overworldPipes;
+
+            enemies = [
+                { x: 320, y: platforms[0].y - 30, startY: platforms[0].y - 30, w: 30, h: 30, startX: 320, range: 200, speed: 0.8, dir: -1, alive: true, dy: 0, type: 'turtle' },
+                { x: 1300, y: platforms[4].y - 30, startY: platforms[4].y - 30, w: 30, h: 30, startX: 1300, range: 250, speed: 1.0, dir: 1, alive: true, dy: 0, type: 'monster' }, 
+                { x: 2050, y: platforms[6].y - 30, startY: platforms[6].y - 30, w: 30, h: 30, startX: 1950, range: 300, speed: 0.9, dir: 1, alive: true, dy: 0, type: 'monster' },
+                { x: 3850, y: platforms[10].y - 30, startY: platforms[10].y - 30, w: 30, h: 30, startX: 3460, range: 500, speed: 0.9, dir: -1, alive: true, dy: 0, type: 'turtle' }
+            ];
+
+        } else if (levelNum === 2) {
+            // --- BÖLÜM 2 (Yeraltı Mağarası / Underground) ---
+            platforms = [
+                { x: 0, y: 350, w: 450, h: 50 },     
+                { x: 550, y: 350, w: 300, h: 50 },    
+                { x: 950, y: 300, w: 200, h: 100 },   
+                { x: 1250, y: 250, w: 150, h: 20 },   
+                { x: 1500, y: 210, w: 150, h: 20 },   
+                { x: 1750, y: 290, w: 200, h: 20 },   
+                { x: 2050, y: 350, w: 400, h: 50 },   
+                { x: 2550, y: 280, w: 200, h: 20 },   
+                { x: 2850, y: 230, w: 150, h: 20 },   
+                { x: 3100, y: 290, w: 200, h: 20 },   
+                { x: 3400, y: 350, w: 900, h: 50 },   
+                { x: 0, y: 0, w: 4300, h: 60 } // Tavandan hileyle yürümeyi engelleyen katı tavan!
+            ];
+
+            spikes = [
+                { x: 450, y: 350, w: 100, h: 20 },   
+                { x: 2150, y: 330, w: 200, h: 20 },  
+                { x: 3300, y: 350, w: 100, h: 20 }   
+            ];
+
+            coins = [
+                { x: 250, y: 300, collected: false }, { x: 300, y: 300, collected: false },
+                { x: 650, y: 300, collected: false }, { x: 1050, y: 250, collected: false },
+                { x: 1320, y: 200, collected: false }, { x: 1580, y: 160, collected: false },
+                { x: 1850, y: 240, collected: false }, { x: 2650, y: 230, collected: false },
+                { x: 2920, y: 180, collected: false }, { x: 3180, y: 240, collected: false }
+            ];
+
+            const baseQuestionBlocksLvl2 = [
+                { x: 220, y: 240, w: 35, h: 35, type: 'super' }, 
+                { x: 750, y: 240, w: 35, h: 35, type: 'coin' },  
+                { x: 1320, y: 140, w: 35, h: 35, type: 'coin' }, 
+                { x: 1850, y: 180, w: 35, h: 35, type: 'coin' }, 
+                { x: 2650, y: 170, w: 35, h: 35, type: 'coin' }, 
+                { x: 2920, y: 120, w: 35, h: 35, type: 'coin' }  
+            ];
+            bricks = generateDynamicBricks(baseQuestionBlocksLvl2);
+            secretUndergroundBricks = []; 
+
+            pipes = [
+                { x: 580, y: 270, w: 50, h: 80, hasPlant: true, plantY: 0, plantTimer: 30, plantAlive: true },
+                { x: 1080, y: 240, w: 50, h: 60, hasPlant: false }, 
+                { x: 2200, y: 290, w: 50, h: 60, hasPlant: true, plantY: 0, plantTimer: 90, plantAlive: true },
+                { x: 3120, y: 230, w: 50, h: 60, hasPlant: true, plantY: 0, plantTimer: 10, plantAlive: true }
+            ];
+
+            enemies = [
+                { x: 350, y: platforms[0].y - 30, startY: platforms[0].y - 30, w: 30, h: 30, startX: 350, range: 100, speed: 0.9, dir: -1, alive: true, dy: 0, type: 'monster' },
+                { x: 680, y: platforms[1].y - 30, startY: platforms[1].y - 30, w: 30, h: 30, startX: 680, range: 120, speed: 1.0, dir: 1, alive: true, dy: 0, type: 'turtle' }, 
+                { x: 1800, y: platforms[5].y - 30, startY: platforms[5].y - 30, w: 30, h: 30, startX: 1800, range: 150, speed: 0.8, dir: -1, alive: true, dy: 0, type: 'monster' },
+                { x: 2650, y: platforms[7].y - 30, startY: platforms[7].y - 30, w: 30, h: 30, startX: 2650, range: 100, speed: 1.1, dir: 1, alive: true, dy: 0, type: 'turtle' },
+                { x: 3500, y: platforms[10].y - 30, startY: platforms[10].y - 30, w: 30, h: 30, startX: 3500, range: 400, speed: 0.9, dir: -1, alive: true, dy: 0, type: 'turtle' }
+            ];
+        }
+
+        // Seviye başlangıcında canavarların sınır korumasını platform genişliğine eşleme
+        enemies.forEach(e => {
+            const plat = platforms.find(p => e.startX >= p.x && e.startX <= p.x + p.w && Math.abs(e.startY + e.h - p.y) < 10);
+            if (plat) {
+                e.minX = plat.x;
+                e.maxX = plat.x + plat.w - e.w;
+            } else {
+                e.minX = e.startX;
+                e.maxX = e.startX + e.range;
+            }
+            
+            // İlk bölümdeki son kaplumbağa (bayrağın ordaki) bayrak direğini (x: 4000) geçemesin
+            if (currentLevel === 1 && e.startX === 3460) {
+                e.maxX = 4000 - e.w;
+            }
+
+            // İkinci bölümdeki son kaplumbağa da bayrak direğini (x: 4000) geçemesin
+            if (currentLevel === 2 && e.startX === 3500) {
+                e.maxX = 4000 - e.w;
+            }
+        });
+        
+        document.getElementById("zoneText").innerText = currentLevel;
+        updateHUD();
+    }
+
+    // Ölme ve Küçülme mekanizması (Ateş -> Büyük -> Küçük -> Ölüm Kademeleri)
+    function initiateDeath() {
+        if (player.isDying) return;
+
+        if (player.isFire) {
+            player.isFire = false;
+            player.invulnerableFrames = 120;
+            triggerShake(10);
+            addParticles(player.x + 15, player.y + 15, "#FFA500", 12);
+            playRetroSound('shrink');
+        } else if (player.isBig) {
+            player.isBig = false;
+            player.w = 30;
+            player.h = 35;
+            player.y += 10;
+            player.invulnerableFrames = 120; 
+            triggerShake(10);
+            addParticles(player.x + 15, player.y + 15, "#E74C3C", 12);
+            playRetroSound('shrink');
+        } else {
+            player.isDying = true;
+            player.deathTimer = Date.now();
+            player.dx = 0;
+            player.dy = 0;
+
+            if (player.y > canvas.height) {
+                player.y = canvas.height - 15;
+            }
+
+            triggerShake(20);
+            addParticles(player.x + 15, player.y + 15, "#FF0000", 15);
+            playRetroSound('gameover');
+        }
+    }
+
+    // Oyun ve Seviye Sıfırlama Mekanizmaları
+    // isLevelTransition flag'i eklendi; böylece bölüm geçtiğinde can gitmez ve Mario'nun büyüklük özellikleri korunur!
+    function executeActualReset(fullReset = false, isLevelTransition = false) {
+        player.isDying = false;
+        player.facing = 'right';
+        player.invulnerableFrames = 0;
+        player.transformingFrames = 0;
+        player.completedLevel = false;
+        player.slideOnPole = false;
+        player.walkToCastle = false;
+        player.isWarping = false;
+        mushroom.active = false; 
+        mushroom.state = 'inactive';
+        flagY = flagpole.y + 10;
+        fireballs.length = 0; // Alev toplarını sıfırla
+        particles.length = 0; // Efektleri sıfırla
+
+        if (!isLevelTransition) {
+            player.isBig = false;
+            player.isFire = false;
+            player.w = 30;
+            player.h = 35;
+        } else {
+            // Seviye geçişinde Mario büyükse boyutlarını koru
+            if (player.isBig) {
+                player.w = 38;
+                player.h = 45;
+            } else {
+                player.w = 30;
+                player.h = 35;
+            }
+        }
+
+        if (fullReset) {
+            lives = 3; score = 0; 
+            currentLevel = 1;
+            loadLevel(1);
+            player.isBig = false;
+            player.isFire = false;
+            player.w = 30;
+            player.h = 35;
+        } else if (!isLevelTransition) {
+            lives--;
+            if (lives <= 0) { 
+                gameState = "GAMEOVER";
+                document.getElementById("finalScore").innerText = score;
+                document.getElementById("gameOverScreen").classList.remove("hidden");
+                return;
+            }
+            // Klasik Mario hissi: Öldüğünde tuğlaları, altınları ve tüm seviyeyi tazece yeniden yükler!
+            loadLevel(currentLevel); 
+        }
+        player.x = 50; player.y = 300; player.dx = 0; player.dy = 0; camera.x = 0;
+        isUnderground = (currentLevel === 2);
+        updateHUD();
+    }
+
+    function updateHUD() {
+        document.getElementById("scoreText").innerText = score;
+        let hearts = "";
+        for(let i=0; i<3; i++) {
+            hearts += i < lives ? "❤️" : "🖤";
+        }
+        document.getElementById("livesText").innerText = hearts;
+        if(score > highScore) {
+            highScore = score;
+            localStorage.setItem("superMantarHighScore", highScore);
+            document.getElementById("highScoreText").innerText = highScore;
+        }
+    }
+
+    // Giriş/Çıkış Seviye Geçiş Ekranı Paneli
+    function showLevelTransition(title, callback) {
+        const transScreen = document.getElementById("transitionScreen");
+        const transTitle = document.getElementById("transitionTitle");
+        const transLives = document.getElementById("transitionLives");
+        
+        transTitle.innerText = title;
+        let hearts = "";
+        for(let i=0; i<3; i++) {
+            hearts += i < lives ? "❤️" : "🖤";
+        }
+        transLives.innerText = hearts;
+        
+        transScreen.classList.remove("hidden");
+        setTimeout(() => {
+            transScreen.classList.add("hidden");
+            callback();
+        }, 2200);
+    }
+
+    // Kontrolleri Dinleme (Klavye)
+    const keys = {};
+    window.addEventListener("keydown", e => {
+        keys[e.code] = true;
+        
+        // ESC ile duraklatma
+        if (e.code === "Escape" && gameState === "PLAYING") {
+            isPaused = !isPaused;
+            document.getElementById("pauseOverlay").classList.toggle("hidden", !isPaused);
+        }
+
+        // Ateş Mario - Alev Fırlatma (Sol/Sağ CTRL tuşları)
+        if ((e.code === "ControlLeft" || e.code === "ControlRight") && gameState === "PLAYING" && !isPaused) {
+            // Varsayılan tarayıcı CTRL kısayollarını engellemek için:
+            e.preventDefault();
+            shootFireball();
+        }
+    });
+    window.addEventListener("keyup", e => {
+        keys[e.code] = false;
+        if (e.code === "Space" || e.code === "ArrowUp") canJump = true;
+    });
+
+    // Mobil/Dokunmatik Kontroller
+    const btnLeft = document.getElementById("btnLeft");
+    const btnRight = document.getElementById("btnRight");
+    const btnDown = document.getElementById("btnDown");
+    const btnJump = document.getElementById("btnJump");
+    const btnFire = document.getElementById("btnFire");
+
+    btnLeft.addEventListener("touchstart", (e) => { e.preventDefault(); keys["ArrowLeft"] = true; });
+    btnLeft.addEventListener("touchend", () => { keys["ArrowLeft"] = false; });
+    btnRight.addEventListener("touchstart", (e) => { e.preventDefault(); keys["ArrowRight"] = true; });
+    btnRight.addEventListener("touchend", () => { keys["ArrowRight"] = false; });
+    btnDown.addEventListener("touchstart", (e) => { e.preventDefault(); keys["ArrowDown"] = true; keys["KeyS"] = true; });
+    btnDown.addEventListener("touchend", () => { keys["ArrowDown"] = false; keys["KeyS"] = false; });
+    btnJump.addEventListener("touchstart", (e) => { e.preventDefault(); keys["ArrowUp"] = true; });
+    btnJump.addEventListener("touchend", () => { keys["ArrowUp"] = false; canJump = true; });
+    btnFire.addEventListener("touchstart", (e) => { e.preventDefault(); shootFireball(); });
+
+    btnLeft.addEventListener("mousedown", () => { keys["ArrowLeft"] = true; });
+    btnLeft.addEventListener("mouseup", () => { keys["ArrowLeft"] = false; });
+    btnRight.addEventListener("mousedown", () => { keys["ArrowRight"] = true; });
+    btnRight.addEventListener("mouseup", () => { keys["ArrowRight"] = false; });
+    btnDown.addEventListener("mousedown", () => { keys["ArrowDown"] = true; keys["KeyS"] = true; });
+    btnDown.addEventListener("mouseup", () => { keys["ArrowDown"] = false; keys["KeyS"] = false; });
+    btnJump.addEventListener("mousedown", () => { keys["ArrowUp"] = true; });
+    btnJump.addEventListener("mouseup", () => { keys["ArrowUp"] = false; canJump = true; });
+    btnFire.addEventListener("mousedown", () => { shootFireball(); });
+
+    // Alev fırlatma fonksiyonu (Menzil ve hız büyük ölçüde artırıldı!)
+    function shootFireball() {
+        if (player.isFire && shootCooldown <= 0 && !player.isDying && !player.completedLevel) {
+            const fbX = player.facing === 'right' ? player.x + player.w : player.x - 10;
+            const fbY = player.y + player.h / 2 - 5;
+            fireballs.push({
+                x: fbX,
+                y: fbY,
+                w: 10,
+                h: 10,
+                dx: player.facing === 'right' ? 5.8 : -5.8, // Artırılmış uzak menzilli alev hızı
+                dy: 0.8, // Daha düz, süzülen başlangıç eğrisi
+                bounces: 0
+            });
+            shootCooldown = 15; // 15 karelik atış bekleme süresi
+            playRetroSound('fireball');
+        }
+    }
+
+    // FİZİK VE GÜNCELLEME DÖNGÜSÜ (UPDATE)
+    const gravity = 0.15; // Süzülen zıplama yerçekimi ivmesi
+    let canJump = true;
+
+    function update() {
+        if (gameState !== "PLAYING" || isPaused) return;
+
+        if (player.invulnerableFrames > 0) player.invulnerableFrames--;
+        if (player.transformingFrames > 0) player.transformingFrames--;
+        if (shootCooldown > 0) shootCooldown--;
+
+        const activePlatforms = (currentLevel === 1 && isUnderground) ? undergroundPlatforms : platforms;
+        const activeBricks = (currentLevel === 1 && isUnderground) ? secretUndergroundBricks : bricks;
+        const activeCoins = (currentLevel === 1 && isUnderground) ? undergroundCoins : coins;
+        const activePipes = (currentLevel === 1 && isUnderground) ? [undergroundExitPipe] : pipes;
+
+        // Borudan Geçiş (Warping) Yönetimi
+        if (player.isWarping) {
+            player.warpTimer--;
+            if (player.warpDir === 'down') {
+                player.y += 1.0; 
+                if (player.warpTimer <= 0) {
+                    isUnderground = (player.warpTargetZone === 'underground');
+                    player.x = player.warpTargetX;
+                    player.y = player.warpTargetY - 5; 
+                    player.warpDir = 'up';
+                    player.warpTimer = 40;
+                    playRetroSound('pipe');
+                    updateHUD();
+                }
+            } else if (player.warpDir === 'up') {
+                player.y -= 1.0; 
+                if (player.warpTimer <= 0) {
+                    player.isWarping = false;
+                }
+            }
+            return; 
+        }
+
+        if (!player.isDying && !player.completedLevel) {
+            // Yanal Karakter Hareketleri
+            if (keys["ArrowRight"]) { 
+                if (player.dx < player.maxSpeed) player.dx += player.speed; 
+                player.facing = 'right';
+            }
+            else if (keys["ArrowLeft"]) { 
+                if (player.dx > -player.maxSpeed) player.dx -= player.speed; 
+                player.facing = 'left';
+            }
+            else { 
+                if (player.grounded) player.dx = 0; else player.dx *= 0.88; 
+            }
+            player.x += player.dx;
+
+            if (player.x < 0) { player.x = 0; player.dx = 0; }
+            if (isUnderground && currentLevel === 1 && player.x > 730) { player.x = 730; player.dx = 0; } 
+
+            // Zıplama Tetikleme
+            if ((keys["Space"] || keys["ArrowUp"]) && player.grounded && canJump) {
+                player.dy = -player.jumpForce; player.grounded = false; canJump = false;
+                addParticles(player.x + 15, player.y + player.h, "rgba(255,255,255,0.4)", 4);
+                playRetroSound('jump');
+            }
+            player.dy += gravity; player.y += player.dy;
+
+            player.grounded = false;
+            
+            // Boruya Girme Tetikleyici
+            if ((keys["ArrowDown"] || keys["KeyS"]) && !player.isWarping) {
+                const warpPipe = activePipes.find(p => 
+                    p.isWarp && 
+                    player.x + player.w > p.x + 2 && 
+                    player.x < p.x + p.w - 2 &&
+                    Math.abs((player.y + player.h) - p.y) < 15
+                );
+                if (warpPipe) {
+                    player.isWarping = true;
+                    player.warpDir = 'down';
+                    player.warpTimer = 40;
+                    player.warpTargetX = warpPipe.warpX;
+                    player.warpTargetY = warpPipe.warpY;
+                    player.warpTargetZone = warpPipe.targetZone;
+                    player.dx = 0;
+                    player.dy = 0;
+                    playRetroSound('pipe');
+                }
+            }
+            
+            // Platform Çarpışmaları
+            activePlatforms.forEach(p => {
+                if (player.dy > 0 && player.x < p.x + p.w && player.x + player.w > p.x && player.y + player.h > p.y && player.y + player.h < p.y + p.h + player.dy + 5) {
+                    player.y = p.y - player.h; player.dy = 0; player.grounded = true;
+                }
+                // Tavandan kafa çarpma (Level 2 tavan blokları için)
+                if (player.dy < 0 && player.x < p.x + p.w && player.x + player.w > p.x && player.y > p.y && player.y < p.y + p.h) {
+                    player.y = p.y + p.h; player.dy = 0.5;
+                }
+            });
+
+            // Boru Engelleri (Karakter için)
+            activePipes.forEach(p => {
+                if (player.dy > 0 && player.x < p.x + p.w && player.x + player.w > p.x && player.y + player.h > p.y && player.y + player.h < p.y + 10) {
+                    player.y = p.y - player.h; player.dy = 0; player.grounded = true;
+                }
+                if (player.x + player.w > p.x && player.x < p.x + p.w && player.y + player.h > p.y + 5 && player.y < p.y + p.h) {
+                    let overlapLeft = player.x + player.w - p.x;
+                    let overlapRight = p.x + p.w - player.x;
+                    if (overlapLeft < overlapRight) {
+                        player.x = p.x - player.w;
+                    } else {
+                        player.x = p.x + p.w;
+                    }
+                    player.dx = 0;
+                }
+            });
+
+            // Tuğla & Kutu Çarpışma ve Parçalanma
+            activeBricks.forEach(b => {
+                if (b.broken) return; 
+
+                if (player.x + player.w > b.x && player.x < b.x + b.w && player.y + player.h > b.y && player.y < b.y + b.h) {
+                    let overlapX = Math.min(player.x + player.w - b.x, b.x + b.w - player.x);
+                    let overlapY = Math.min(player.y + player.h - b.y, b.y + b.h - player.y);
+                    if (overlapX < overlapY) {
+                        if (player.x + player.w / 2 < b.x + b.w / 2) { player.x = b.x - player.w; } else { player.x = b.x + b.w; }
+                        player.dx = 0;
+                    } else {
+                        if (player.y + player.h / 2 < b.y + b.h / 2) {
+                            if (player.dy >= 0) { player.y = b.y - player.h; player.dy = 0; player.grounded = true; }
+                        } else {
+                            player.y = b.y + b.h;
+                            if (player.dy < 0) { 
+                                player.dy = 1.2; 
+                                b.bounceY = -8; 
+                                triggerShake(3);
+
+                                if (b.type === 'breakable') {
+                                    if (player.isBig || player.isFire) {
+                                        b.broken = true;
+                                        addParticles(b.x + b.w / 2, b.y + b.h / 2, "#D35400", 15);
+                                        playRetroSound('stomp'); 
+                                        triggerShake(8);
+                                    } else {
+                                        playRetroSound('bump');
+                                    }
+                                } else if (b.hits > 0) { 
+                                    b.hits--; 
+                                    b.glowTimer = 15; 
+                                    addParticles(b.x + b.w/2, b.y + b.h, "#F4A460", 6);
+                                    
+                                    if (b.type === 'super') {
+                                        mushroom.x = b.x + 7;
+                                        mushroom.y = b.y; 
+                                        mushroom.emergeY = b.y - 20; 
+                                        mushroom.dx = Math.random() < 0.5 ? 0.75 : -0.75; 
+                                        mushroom.dy = -2.0; 
+                                        mushroom.active = true;
+                                        mushroom.state = 'emerging';
+                                        mushroom.collectibleTimer = 45; 
+
+                                        // Eğer Mario büyükse veya Ateş Mario'ysa, mantar yerine Ateş Çiçeği/Mantarı üret
+                                        if (player.isBig || player.isFire) {
+                                            mushroom.type = 'fire';
+                                        } else {
+                                            mushroom.type = 'super';
+                                        }
+
+                                        playRetroSound('powerup_spawns'); 
+                                    } else {
+                                        score += 5; // Altın tuğlasına kafa atınca 5 puan
+                                        addParticles(b.x + b.w/2, b.y, "#FFD700", 8);
+                                        playRetroSound('coin');
+                                    }
+                                    updateHUD();
+                                } else {
+                                    playRetroSound('bump');
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // MANTAR FİZİK MOTORU VE YOL TAKİBİ (Düşmeyen Yapay Zeka + Boru Çarpışmaları)
+            if (mushroom.active) {
+                if (mushroom.state === 'emerging') {
+                    mushroom.y -= 0.5;
+                    if (mushroom.y <= mushroom.emergeY) {
+                        mushroom.state = 'launched';
+                        mushroom.collectibleTimer = 45; 
+                    }
+                } else if (mushroom.state === 'launched') {
+                    if (mushroom.collectibleTimer > 0) mushroom.collectibleTimer--;
+
+                    // Yatay süzülme için sonraki X değerini hesapla
+                    let nextX = mushroom.x + mushroom.dx;
+
+                    // Herhangi bir platform veya tuğlanın üzerinde kalıp kalmadığını kontrol et
+                    let isFloorUnderneath = activePlatforms.some(p => 
+                        nextX + mushroom.w > p.x && nextX < p.x + p.w && p.y >= mushroom.y
+                    ) || activeBricks.some(b => 
+                        !b.broken && nextX + mushroom.w > b.x && nextX < b.x + b.w && (b.y + b.bounceY) >= mushroom.y
+                    );
+
+                    // Eğer bir sonraki adımda altında zemin yoksa (yani uçuruma düşecekse) hemen yönünü ters çevir!
+                    if (!isFloorUnderneath) {
+                        mushroom.dx *= -1;
+                    } else {
+                        mushroom.x = nextX;
+                    }
+
+                    let grounded = false;
+                    let currentPlat = null;
+
+                    // Platform üzerine basma kontrolü
+                    activePlatforms.forEach(p => {
+                        if (mushroom.dy >= 0 && mushroom.x + mushroom.w > p.x && mushroom.x < p.x + p.w && 
+                            mushroom.y + mushroom.h <= p.y && mushroom.y + mushroom.h + mushroom.dy + 2 >= p.y) {
+                            mushroom.y = p.y - mushroom.h;
+                            mushroom.dy = 0;
+                            grounded = true;
+                            currentPlat = p;
+                        }
+                    });
+
+                    // Blok/Tuğla üzerine basma kontrolü
+                    activeBricks.forEach(b => {
+                        if (!b.broken) {
+                            let renderY = b.y + b.bounceY;
+                            if (mushroom.dy >= 0 && mushroom.x + mushroom.w > b.x && mushroom.x < b.x + b.w && 
+                                mushroom.y + mushroom.h <= renderY && mushroom.y + mushroom.h + mushroom.dy + 2 >= renderY) {
+                                mushroom.y = renderY - mushroom.h;
+                                mushroom.dy = 0;
+                                grounded = true;
+                                currentPlat = b;
+                            }
+                        }
+                    });
+
+                    if (!grounded) {
+                        mushroom.dy += gravity;
+                        mushroom.y += mushroom.dy;
+                    }
+
+                    // Acil durum yerçekimi koruyucusu (Yine de haritanın altına düşmeyi kesinlikle engelle)
+                    if (mushroom.y > 350) {
+                        mushroom.y = 350 - mushroom.h;
+                        mushroom.dy = 0;
+                    }
+
+                    // Yan duvar çarpışma kontrolleri
+                    activeBricks.forEach(b => {
+                        if (!b.broken) {
+                            let renderY = b.y + b.bounceY;
+                            if (mushroom.x + mushroom.w > b.x && mushroom.x < b.x + b.w && 
+                                mushroom.y + mushroom.h > renderY && mushroom.y < renderY + b.h && 
+                                Math.abs((mushroom.y + mushroom.h) - renderY) > 5) { 
+                                mushroom.dx *= -1; 
+                                if (mushroom.x + mushroom.w / 2 < b.x + b.w / 2) mushroom.x = b.x - mushroom.w;
+                                else mushroom.x = b.x + b.w;
+                            }
+                        }
+                    });
+
+                    // Boruya Çarpışma Kontrolleri (Mantar borunun içinden geçemez!)
+                    activePipes.forEach(p => {
+                        if (mushroom.x + mushroom.w > p.x && mushroom.x < p.x + p.w && 
+                            mushroom.y + mushroom.h > p.y && mushroom.y < p.y + p.h) {
+                            mushroom.dx *= -1; // Yönünü ters çevir
+                            if (mushroom.x + mushroom.w / 2 < p.x + p.w / 2) {
+                                mushroom.x = p.x - mushroom.w;
+                            } else {
+                                mushroom.x = p.x + p.w;
+                            }
+                        }
+                    });
+
+                    // Mantar Toplama (Ateş Mantarı / Büyüme Mantarı ayrımı)
+                    if (mushroom.collectibleTimer === 0) {
+                        if (player.x < mushroom.x + mushroom.w && player.x + player.w > mushroom.x && player.y < mushroom.y + mushroom.h && player.y + player.h > mushroom.y) {
+                            mushroom.active = false; 
+                            mushroom.state = 'inactive';
+                            addParticles(mushroom.x + 10, mushroom.y + 10, "#FF8888", 12);
+                            
+                            if (mushroom.type === 'fire') {
+                                player.isFire = true;
+                                player.isBig = true;
+                                player.transformingFrames = 60;
+                                playRetroSound('powerup_collect');
+                            } else {
+                                if (!player.isBig) {
+                                    player.isBig = true;
+                                    player.transformingFrames = 60; 
+                                    player.y -= 10; 
+                                    player.w = 38;  
+                                    player.h = 45;  
+                                    playRetroSound('powerup_collect');
+                                }
+                            }
+                            score += 100; 
+                            updateHUD();
+                        }
+                    }
+                }
+            }
+
+            // ALEV TOPU FİZİKLERİ VE HAREKETLERİ
+            for (let i = fireballs.length - 1; i >= 0; i--) {
+                const fb = fireballs[i];
+                fb.x += fb.dx;
+                fb.dy += 0.2; // Alev topu yerçekimi
+                fb.y += fb.dy;
+
+                let fbGrounded = false;
+
+                // Platform çarpışmaları (Bouncing)
+                activePlatforms.forEach(p => {
+                    if (fb.dy > 0 && fb.x + fb.w > p.x && fb.x < p.x + p.w && 
+                        fb.y + fb.h >= p.y && fb.y + fb.h <= p.y + fb.dy + 3) {
+                        fb.y = p.y - fb.h;
+                        fb.dy = -3.0; // Sekme kuvveti
+                        fb.bounces++;
+                        fbGrounded = true;
+                        addParticles(fb.x + fb.w / 2, fb.y + fb.h, "#FFA500", 3);
+                    }
+                });
+
+                // Tuğla çarpışmaları
+                activeBricks.forEach(b => {
+                    if (!b.broken && fb.dy > 0 && fb.x + fb.w > b.x && fb.x < b.x + b.w && 
+                        fb.y + fb.h >= b.y + b.bounceY && fb.y + fb.h <= b.y + b.bounceY + fb.dy + 3) {
+                        fb.y = (b.y + b.bounceY) - fb.h;
+                        fb.dy = -3.0;
+                        fb.bounces++;
+                        fbGrounded = true;
+                    }
+                    // Yandan çarpınca sönme
+                    if (!b.broken && fb.x + fb.w > b.x && fb.x < b.x + b.w && 
+                        fb.y + fb.h > b.y + b.bounceY && fb.y < b.y + b.bounceY + b.h) {
+                        addParticles(fb.x, fb.y, "#FFA500", 5);
+                        fireballs.splice(i, 1);
+                        return;
+                    }
+                });
+
+                // Boruya çarpınca sönme
+                activePipes.forEach(p => {
+                    if (fb.x + fb.w > p.x && fb.x < p.x + p.w && fb.y + fb.h > p.y && fb.y < p.y + p.h) {
+                        addParticles(fb.x, fb.y, "#FFA500", 5);
+                        fireballs.splice(i, 1);
+                        return;
+                    }
+                });
+
+                // Sekme sayısının sınırını 15 yaparak ultra uzun menzil sağlama!
+                if (fb.bounces > 15 || fb.y > canvas.height) {
+                    fireballs.splice(i, 1);
+                    continue;
+                }
+
+                // Borudan çıkan piranha çiçeklerinin ateş topuyla yok edilmesi
+                activePipes.forEach(p => {
+                    if (p.hasPlant && p.plantAlive && p.plantY > 5) {
+                        let plantTop = p.y - p.plantY;
+                        let plantBottom = p.y;
+                        let plantLeft = p.x + 5;
+                        let plantRight = p.x + p.w - 5;
+                        
+                        if (fb.x + fb.w > plantLeft && fb.x < plantRight && fb.y + fb.h > plantTop && fb.y < plantBottom) {
+                            p.plantAlive = false; 
+                            score += 200; 
+                            addParticles(p.x + p.w/2, plantTop + 10, "#FF4500", 15); 
+                            addParticles(p.x + p.w/2, plantTop + 10, "#2ECC71", 10); 
+                            playRetroSound('stomp');
+                            triggerShake(6);
+                            updateHUD();
+                            fireballs.splice(i, 1); 
+                            return;
+                        }
+                    }
+                });
+
+                // Canavarlara çarparsa yok etme
+                enemies.forEach(e => {
+                    if (e.alive && fb.x + fb.w > e.x && fb.x < e.x + e.w && fb.y + fb.h > e.y && fb.y < e.y + e.h) {
+                        e.alive = false;
+                        e.dy = -4; // Aşağı süzülerek uçma
+                        score += 150;
+                        addParticles(e.x + 15, e.y + 15, "#FF4500", 12);
+                        playRetroSound('stomp');
+                        triggerShake(4);
+                        updateHUD();
+                        // Alev topunu sil
+                        fireballs.splice(i, 1);
+                        return;
+                    }
+                });
+            }
+
+            // Diken Tuzakları Çarpışması
+            if (!isUnderground || currentLevel === 2) {
+                spikes.forEach(s => { 
+                    if (player.invulnerableFrames <= 0 && player.x < s.x + s.w && player.x + player.w > s.x && player.y < s.y + s.h && player.y + player.h > s.y) {
+                        initiateDeath(); 
+                    } 
+                });
+            }
+
+            // Altın Toplama Mekanizması
+            activeCoins.forEach(coin => {
+                if (!coin.collected) {
+                    const dx = (player.x + player.w / 2) - (coin.x + 5); 
+                    const dy = (player.y + player.h / 2) - (coin.y + 5);
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    if (distance < 28) {
+                        coin.collected = true;
+                        score += 20; 
+                        addParticles(coin.x + 5, coin.y + 5, "#FFD700", 6);
+                        playRetroSound('coin');
+                        updateHUD();
+                    }
+                }
+            });
+
+            // Piranha Çiçekleri Kontrolleri ve Sakinleşen Pacing
+            activePipes.forEach(p => {
+                if (p.hasPlant && p.plantAlive) {
+                    p.plantTimer++;
+                    let cycle = p.plantTimer % 400; // 6.6 saniyelik geniş döngü
+                    if (cycle < 220) {
+                        p.plantY = 0; // Boru içinde saklanma süresi (3.6 saniye)
+                    } else if (cycle >= 220 && cycle < 260) {
+                        let progress = (cycle - 220) / 40;
+                        p.plantY = progress * 32; // Yavaşça yukarı uzama
+                    } else if (cycle >= 260 && cycle < 340) {
+                        p.plantY = 32; // Tepede durma süresi
+                    } else {
+                        let progress = (400 - cycle) / 60;
+                        p.plantY = progress * 32; // Yavaşça içeri süzülme
+                    }
+
+                    if (p.plantY > 5 && player.invulnerableFrames <= 0) {
+                        let plantTop = p.y - p.plantY;
+                        if (player.x + player.w > p.x + 10 && player.x < p.x + p.w - 10 && player.y + player.h > plantTop && player.y < p.y) {
+                            initiateDeath();
+                        }
+                    }
+                }
+            });
+
+            // Canavar Yapay Zekası ve Kalıcı Ölüm Sistemi
+            if (!(currentLevel === 1 && isUnderground)) {
+                enemies.forEach(e => {
+                    if (!e.alive) { e.y += e.dy; e.dy += gravity; return; }
+                    
+                    e.x += e.speed * e.dir; 
+
+                    // Platform kenar sınır kontrolü
+                    if (e.x <= e.minX) {
+                        e.x = e.minX;
+                        e.dir = 1;
+                    } else if (e.x >= e.maxX) {
+                        e.x = e.maxX;
+                        e.dir = -1;
+                    }
+
+                    // Boruya çarpışma kontrolü (Canavarlar yeşil borunun içinden geçemez!)
+                    activePipes.forEach(p => {
+                        if (e.x + e.w > p.x && e.x < p.x + p.w && e.y + e.h > p.y && e.y < p.y + p.h) {
+                            e.dir *= -1; // Yönünü ters çevir
+                            if (e.x + e.w / 2 < p.x + p.w / 2) {
+                                e.x = p.x - e.w;
+                            } else {
+                                e.x = p.x + p.w;
+                            }
+                        }
+                    });
+                    
+                    if (player.x < e.x + e.w && player.x + player.w > e.x && player.y < e.y + e.h && player.y + player.h > e.y) {
+                        if (player.dy > 0 && player.y + player.h < e.y + 15) {
+                            e.alive = false; 
+                            e.dy = -4; 
+                            score += 150; 
+                            player.dy = -5.5; 
+                            addParticles(e.x + 15, e.y + 15, "#228B22", 10);
+                            playRetroSound('stomp');
+                            triggerShake(5);
+                            updateHUD();
+                        } else if (player.invulnerableFrames <= 0) {
+                            initiateDeath();
+                        }
+                    }
+                });
+            }
+
+            if (player.y > canvas.height) initiateDeath();
+
+            // Bölüm Tamamlama (Bayrak Direği Algılayıcı)
+            if (player.x + player.w > flagpole.x && player.x < flagpole.x + 6 && !player.completedLevel) {
+                player.completedLevel = true;
+                player.slideOnPole = true;
+                player.dx = 0;
+                player.dy = 0;
+                playRetroSound('levelclear');
+                triggerShake(8);
+            }
+
+            // Kamera Takip Yumuşatması
+            const targetX = player.x - canvas.width / 3;
+            camera.x += (targetX - camera.x) * 0.1; 
+            if (camera.x < 0) camera.x = 0;
+            if (camera.x > 3450) camera.x = 3450;
+
+        } else if (player.completedLevel) {
+            // Bayrak Direği Kayma ve Yürüme Animasyonları
+            if (player.slideOnPole) {
+                player.x = flagpole.x - 12;
+                if (player.y + player.h < 350) {
+                    player.y += 2;
+                } else {
+                    player.y = 350 - player.h;
+                    player.slideOnPole = false;
+                    player.walkToCastle = true;
+                }
+                if (flagY < flagpole.y + flagpole.h - 15) {
+                    flagY += 2;
+                }
+            } else if (player.walkToCastle) {
+                player.facing = 'right';
+                player.x += 1.5;
+                if (player.x >= castle.x + 40) {
+                    player.walkToCastle = false;
+                    // Seviye Atlama & Seviye 2 Geçiş Yönetimi
+                    // Büyük Mario durumunun korunması için executeActualReset(false, true) çağrılıyor!
+                    setTimeout(() => {
+                        if (currentLevel === 1) {
+                            showLevelTransition("BÖLÜM 2: YERALTI MAĞARASI", () => {
+                                loadLevel(2);
+                                executeActualReset(false, true); 
+                                player.isDying = false;
+                                player.completedLevel = false;
+                            });
+                        } else {
+                            gameState = "LEVEL_CLEAR";
+                            document.getElementById("victoryScore").innerText = score;
+                            document.getElementById("victoryScreen").classList.remove("hidden");
+                        }
+                    }, 1000);
+                }
+            }
+        } else {
+            // Ölüm Animasyonu
+            let elapsed = Date.now() - player.deathTimer;
+            if (elapsed < 500) {
+                player.dx = 0;
+                player.dy = 0;
+            } else {
+                if (player.dy === 0 && elapsed < 540) {
+                    player.dy = -6.0; 
+                }
+                player.dy += 0.25; 
+                player.y += player.dy;
+
+                if (player.y > canvas.height + 60) {
+                    executeActualReset(false);
+                }
+            }
+        }
+
+        clouds.forEach(c => {
+            c.x += c.driftSpeed;
+            if (c.x > 4600) c.x = -200; 
+        });
+    }
+
+    // GRAFİK VE EKRAN RENDER SİSTEMİ (DRAW)
+    function drawMario(x, y) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(player.w / 30, player.h / 35);
+
+        if (player.invulnerableFrames % 4 > 2 || player.transformingFrames % 4 > 2) {
+            ctx.globalAlpha = 0.3;
+        }
+
+        if (player.facing === 'left') {
+            ctx.translate(30, 0);
+            ctx.scale(-1, 1);
+        }
+
+        let legAnim = 0;
+        if (Math.abs(player.dx) > 0.1 && player.grounded && !player.isDying && !player.completedLevel) {
+            legAnim = Math.sin(Date.now() / 50) * 4;
+        }
+
+        // --- Ateş Mario / Büyük Mario / Normal Mario Renk Düzenleri ---
+        let hatColor = "#FF0000";
+        let overallColor = "#0000FF";
+        let shirtColor = "#FF0000";
+
+        if (player.isFire) {
+            // İkonik NES Ateş Mario: Beyaz Şapka, Beyaz Tulum, Kırmızı Shirt
+            hatColor = "#FFFFFF";
+            overallColor = "#FFFFFF";
+            shirtColor = "#FF0000";
+        } else if (currentLevel === 2) {
+            // Level 2'ye Özel Yeraltı Mağara Renk Paleti (Nostaljik kahve/turuncu tonları)
+            hatColor = "#D35400";
+            overallColor = "#2C3E50";
+            shirtColor = "#FFD1AA";
+        }
+
+        ctx.fillStyle = hatColor; ctx.fillRect(6, 0, 18, 7); 
+        ctx.fillRect(16, 5, 8, 2); 
+        ctx.fillStyle = "#8B4513"; ctx.fillRect(4, 7, 4, 6);
+        ctx.fillStyle = "#FFD1AA"; ctx.fillRect(8, 7, 14, 11); 
+        ctx.fillStyle = "#000000"; ctx.fillRect(17, 9, 2, 3);  
+        ctx.fillStyle = "#5C2E0B"; ctx.fillRect(14, 14, 8, 2); 
+        ctx.fillStyle = shirtColor; ctx.fillRect(6, 18, 18, 6); 
+        ctx.fillStyle = overallColor; ctx.fillRect(6, 24, 18, 7); 
+        ctx.fillRect(8, 18, 3, 6);  
+        ctx.fillRect(15, 18, 3, 6); 
+        ctx.fillStyle = "#5C2E0B"; 
+        ctx.fillRect(5 + legAnim, 31, 8, 4);  
+        ctx.fillRect(17 - legAnim, 31, 8, 4); 
+        
+        ctx.restore();
+    }
+
+    function drawMushroomItem(x, y) {
+        ctx.save();
+        if (mushroom.type === 'fire') {
+            // Ateş Çiçeği / Ateş Mantarı Görseli (Işıltılı Turuncu, Kırmızı ve Sarı)
+            let pulse = Math.abs(Math.sin(Date.now() / 100));
+            ctx.fillStyle = `rgb(255, ${100 + Math.floor(pulse * 155)}, 0)`;
+            ctx.beginPath();
+            ctx.arc(x + 10, y + 10, 10, Math.PI, 0);
+            ctx.fill();
+            
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fillRect(x + 5, y + 10, 10, 10);
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(x + 7, y + 12, 1.5, 3);
+            ctx.fillRect(x + 11, y + 12, 1.5, 3);
+            
+            // Parlayan yapraklar/benekler
+            ctx.fillStyle = "#FF3300";
+            ctx.fillRect(x + 3, y + 4, 4, 3);
+            ctx.fillRect(x + 13, y + 4, 4, 3);
+            ctx.fillStyle = "#FFFF00";
+            ctx.fillRect(x + 8, y + 2, 4, 3);
+        } else {
+            // Standart Büyüme Mantarı
+            ctx.fillStyle = (currentLevel === 2) ? "#E67E22" : "#FF2222";
+            ctx.beginPath();
+            ctx.arc(x + 10, y + 10, 10, Math.PI, 0);
+            ctx.fill();
+            ctx.fillStyle = "#FFF8DC";
+            ctx.fillRect(x + 5, y + 10, 10, 10);
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(x + 7, y + 12, 1.5, 3);
+            ctx.fillRect(x + 11, y + 12, 1.5, 3);
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fillRect(x + 3, y + 4, 4, 3);
+            ctx.fillRect(x + 13, y + 4, 4, 3);
+            ctx.fillRect(x + 8, y + 2, 4, 3);
+        }
+        ctx.restore();
+    }
+
+    // Alev Topu Çizimi
+    function drawFireballs() {
+        ctx.save();
+        fireballs.forEach(fb => {
+            let glow = Math.abs(Math.sin(Date.now() / 50)) * 5;
+            ctx.shadowColor = "#FF4500";
+            ctx.shadowBlur = 8 + glow;
+            ctx.fillStyle = "#FF5722";
+            ctx.beginPath();
+            ctx.arc(fb.x + 5, fb.y + 5, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // İç sıcak çekirdek
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = "#FFEB3B";
+            ctx.beginPath();
+            ctx.arc(fb.x + 5, fb.y + 5, 2, 0, Math.PI * 2);
+            ctx.fill();
+        });
+        ctx.restore();
+    }
+
+    function drawTurtle(x, y) {
+        ctx.save();
+        let legAnimation = Math.sin(Date.now() / 60) * 4;
+        ctx.fillStyle = (currentLevel === 2) ? "#C0392B" : "#228B22"; 
+        ctx.beginPath(); ctx.arc(x + 15, y + 15, 12, Math.PI, 0); ctx.fill();
+        ctx.strokeStyle = "#1b5e20"; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = "#8B4513"; 
+        ctx.fillRect(x + 3 + legAnimation, y + 18, 6, 8); 
+        ctx.fillRect(x + 19 - legAnimation, y + 18, 6, 8); 
+        ctx.fillStyle = "#FFD1AA";
+        ctx.fillRect(x + 23, y + 8, 8, 8);
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(x + 28, y + 10, 2, 2);
+        ctx.restore();
+    }
+
+    function drawMonster(x, y) {
+        ctx.save();
+        ctx.fillStyle = "#8B4513"; ctx.beginPath(); ctx.moveTo(x + 2, y + 20); ctx.lineTo(x + 2, y + 12);
+        ctx.quadraticCurveTo(x + 15, y, x + 28, y + 12); ctx.lineTo(x + 28, y + 20); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#FFE4C4"; ctx.fillRect(x + 7, y + 20, 16, 6);
+        ctx.fillStyle = "#FFFFFF"; ctx.fillRect(x + 8, y + 11, 5, 6); ctx.fillRect(x + 17, y + 11, 5, 6);
+        ctx.fillStyle = "#000000"; ctx.fillRect(x + 10, y + 13, 3, 4); ctx.fillRect(x + 17, y + 13, 3, 4);
+        ctx.strokeStyle = "#000000"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x + 6, y + 7); ctx.lineTo(x + 13, y + 11); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x + 24, y + 7); ctx.lineTo(x + 17, y + 11); ctx.stroke();
+        ctx.fillStyle = "#5C2E0B"; ctx.fillRect(x + 4, y + 26, 8, 4); ctx.fillRect(x + 18, y + 26, 8, 4);
+        ctx.restore();
+    }
+
+    function drawPiranhaPlant(x, y, pipe) {
+        if (!pipe.plantAlive) return; 
+        ctx.save();
+        let px = pipe.x + pipe.w / 2;
+        let py = pipe.y - pipe.plantY; 
+
+        if (pipe.plantY > 5) {
+            ctx.strokeStyle = "#27AE60";
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.moveTo(px, pipe.y);
+            ctx.lineTo(px, py + 12);
+            ctx.stroke();
+
+            ctx.fillStyle = "#2ECC71";
+            let leafSwing = Math.sin(Date.now() / 120) * 4;
+            ctx.beginPath();
+            ctx.ellipse(px - 10, py + 18 + leafSwing/2, 10, 5, -Math.PI/6, 0, Math.PI*2);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.ellipse(px + 10, py + 18 - leafSwing/2, 10, 5, Math.PI/6, 0, Math.PI*2);
+            ctx.fill();
+
+            let jawOpen = 4 + Math.sin(Date.now() / 80) * 3; 
+
+            ctx.fillStyle = "#E74C3C";
+            ctx.beginPath();
+            ctx.arc(px, py + 5, 12, Math.PI, 0);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(px, py + 5 + jawOpen, 12, 0, Math.PI);
+            ctx.fill();
+
+            ctx.fillStyle = "#FFFFFF";
+            ctx.beginPath();
+            ctx.arc(px - 5, py + 1, 2.5, 0, Math.PI*2);
+            ctx.arc(px + 6, py - 1, 2, 0, Math.PI*2);
+            ctx.fill();
+
+            ctx.strokeStyle = "#FFFFFF";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(px - 12, py + 5);
+            ctx.lineTo(px + 12, py + 5);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(px - 12, py + 5 + jawOpen);
+            ctx.lineTo(px + 12, py + 5 + jawOpen);
+            ctx.stroke();
+
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(px - 10, py + 5, 20, jawOpen);
+
+            ctx.fillStyle = "#FFFFFF";
+            ctx.beginPath();
+            ctx.moveTo(px - 7, py + 5);
+            ctx.lineTo(px - 5, py + 5 + 3);
+            ctx.lineTo(px - 3, py + 5);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    function drawPipe(pipe) {
+        ctx.save();
+        let primaryColor = (currentLevel === 2) ? "#1B4F72" : "#196F3D";
+        let secondaryColor = (currentLevel === 2) ? "#2E86C1" : "#27AE60";
+        let highlightColor = (currentLevel === 2) ? "#5DADE2" : "#58D68D";
+        let shadowColor = (currentLevel === 2) ? "#154360" : "#145A32";
+
+        let bodyGrad = ctx.createLinearGradient(pipe.x, pipe.y, pipe.x + pipe.w, pipe.y);
+        bodyGrad.addColorStop(0, primaryColor);
+        bodyGrad.addColorStop(0.2, secondaryColor);
+        bodyGrad.addColorStop(0.5, highlightColor);
+        bodyGrad.addColorStop(0.8, secondaryColor);
+        bodyGrad.addColorStop(1, shadowColor);
+
+        ctx.fillStyle = bodyGrad;
+        ctx.fillRect(pipe.x + 4, pipe.y + 14, pipe.w - 8, pipe.h - 14);
+        ctx.strokeStyle = "#0E3A1A"; ctx.lineWidth = 2.5;
+        ctx.strokeRect(pipe.x + 4, pipe.y + 14, pipe.w - 8, pipe.h - 14);
+
+        let headGrad = ctx.createLinearGradient(pipe.x - 2, pipe.y, pipe.x + pipe.w + 2, pipe.y);
+        headGrad.addColorStop(0, primaryColor);
+        headGrad.addColorStop(0.2, secondaryColor);
+        headGrad.addColorStop(0.5, highlightColor);
+        headGrad.addColorStop(0.8, secondaryColor);
+        headGrad.addColorStop(1, shadowColor);
+
+        ctx.fillStyle = headGrad;
+        ctx.fillRect(pipe.x, pipe.y, pipe.w, 14);
+        ctx.strokeRect(pipe.x, pipe.y, pipe.w, 14);
+
+        ctx.restore();
+    }
+
+    function drawCloud(c) {
+        ctx.save();
+        ctx.fillStyle = `rgba(255, 255, 255, ${c.opacity})`;
+        ctx.beginPath();
+        c.circles.forEach(circle => {
+            ctx.arc(c.x + circle.rx, c.y + circle.ry, circle.r, 0, Math.PI * 2);
+        });
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // Parallaks Tepeler (Sadece Bölüm 1'de çizilir)
+    function drawHills() {
+        if (isUnderground) return; 
+        ctx.save();
+        ctx.translate(-camera.x * 0.25, 0); 
+        backgroundHills.forEach(hill => {
+            ctx.fillStyle = hill.color;
+            ctx.beginPath();
+            ctx.moveTo(hill.x, canvas.height);
+            ctx.quadraticCurveTo(hill.x + hill.w / 2, canvas.height - hill.h, hill.x + hill.w, canvas.height);
+            ctx.closePath();
+            ctx.fill();
+        });
+        ctx.restore();
+    }
+
+    // Yeraltı Mağarası Parallaks Sütunları ve Sarkıtları (Sadece Bölüm 2'de çizilir)
+    function drawUndergroundScenery() {
+        if (!isUnderground) return;
+
+        ctx.save();
+        // Parallaks sütunlar
+        ctx.translate(-camera.x * 0.15, 0); 
+        backgroundPillars.forEach(pillar => {
+            ctx.fillStyle = pillar.color;
+            ctx.fillRect(pillar.x, 0, pillar.w, pillar.h);
+        });
+        ctx.restore();
+
+        // Üst tavan sarkıtları (statik süsler)
+        ctx.save();
+        ctx.translate(-camera.x, 0);
+        ctx.fillStyle = "#16233d";
+        for (let i = 0; i < 4000; i += 120) {
+            ctx.beginPath();
+            ctx.moveTo(i, 40);
+            ctx.lineTo(i + 30, 90 + Math.sin(i) * 15);
+            ctx.lineTo(i + 60, 40);
+            ctx.closePath();
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    function drawPlatform(p) {
+        ctx.save();
+        if (isUnderground) {
+            // Mavi Mağara Taşları ve Labirent Çizgileri
+            let stoneGrad = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
+            stoneGrad.addColorStop(0, "#21618C"); stoneGrad.addColorStop(1, "#1A5276");
+            ctx.fillStyle = stoneGrad; ctx.fillRect(p.x, p.y, p.w, p.h);
+            ctx.strokeStyle = "#5DADE2"; ctx.lineWidth = 1.5;
+            ctx.strokeRect(p.x, p.y, p.w, p.h);
+            ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
+            for(let sx = p.x + 10; sx < p.x + p.w; sx += 40) {
+                ctx.fillRect(sx, p.y + 4, 3, p.h - 8);
+            }
+        } else {
+            let dirtGrad = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
+            dirtGrad.addColorStop(0, "#5C2E0B"); dirtGrad.addColorStop(1, "#3E1F07");
+            ctx.fillStyle = dirtGrad; ctx.fillRect(p.x, p.y, p.w, p.h);
+
+            let grassGrad = ctx.createLinearGradient(p.x, p.y, p.x, p.y + 6);
+            grassGrad.addColorStop(0, "#32CD32"); grassGrad.addColorStop(1, "#228B22");
+            ctx.fillStyle = grassGrad; ctx.fillRect(p.x, p.y, p.w, 6);
+
+            ctx.strokeStyle = "#32CD32"; ctx.lineWidth = 1.2;
+            for (let i = 0; i < p.w; i += 4) {
+                let bladeHeight = 3 + (Math.sin(i + p.x) * 3); 
+                let lean = Math.cos(i) * 1.5;                 
+                ctx.beginPath(); ctx.moveTo(p.x + i, p.y); ctx.lineTo(p.x + i + lean, p.y - bladeHeight); ctx.stroke();
+            }
+        }
+        ctx.restore();
+    }
+
+    function drawSpikes(x, y, w, h) {
+        ctx.save();
+        let numSpikes = Math.floor(w / 14); 
+        let spikeWidth = w / numSpikes;
+        for (let i = 0; i < numSpikes; i++) {
+            let sx = x + (i * spikeWidth);
+            let grad = ctx.createLinearGradient(sx, y, sx + spikeWidth, y + h);
+            let firstColor = (currentLevel === 2) ? "#BDC3C7" : "#E5E8E8";
+            let secondColor = (currentLevel === 2) ? "#7F8C8D" : "#95A5A6";
+            let thirdColor = (currentLevel === 2) ? "#2C3E50" : "#34495E";
+            
+            grad.addColorStop(0, firstColor); grad.addColorStop(0.5, secondColor); grad.addColorStop(1, thirdColor); 
+            ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(sx, y + h); ctx.lineTo(sx + spikeWidth / 2, y); ctx.lineTo(sx + spikeWidth, y + h); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    function drawBrick(b) {
+        if (b.broken) return; 
+
+        ctx.save();
+        let renderY = b.y + b.bounceY;
+
+        if (b.type === 'breakable') {
+            let grad = ctx.createLinearGradient(b.x, renderY, b.x, renderY + b.h);
+            if (currentLevel === 2 || isUnderground) {
+                grad.addColorStop(0, "#2E4053"); grad.addColorStop(1, "#1A252F");
+            } else {
+                grad.addColorStop(0, "#D35400"); grad.addColorStop(1, "#873600"); 
+            }
+            ctx.fillStyle = grad;
+            ctx.fillRect(b.x, renderY, b.w, b.h);
+            
+            ctx.strokeStyle = (currentLevel === 2 || isUnderground) ? "#34495E" : "#5C2E0B";
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(b.x, renderY, b.w, b.h);
+            
+            ctx.beginPath();
+            ctx.moveTo(b.x, renderY + b.h / 2);
+            ctx.lineTo(b.x + b.w, renderY + b.h / 2);
+            ctx.stroke();
+
+        } else if (b.type === 'super') {
+            if (b.glowTimer > 0) {
+                ctx.shadowColor = "rgba(255, 100, 0, " + (b.glowTimer / 15) + ")"; ctx.shadowBlur = b.glowTimer * 2;
+            }
+            let grad = ctx.createLinearGradient(b.x, renderY, b.x, renderY + b.h);
+            if (b.hits > 0) {
+                if (currentLevel === 2 || isUnderground) {
+                    grad.addColorStop(0, "#E67E22"); grad.addColorStop(0.4, "#D35400"); grad.addColorStop(1, "#873600");
+                } else {
+                    grad.addColorStop(0, "#FF6B6B"); grad.addColorStop(0.4, "#FF4500"); grad.addColorStop(1, "#B22222");
+                }
+            } else {
+                grad.addColorStop(0, "#888888"); grad.addColorStop(1, "#444444");
+            }
+            ctx.fillStyle = grad; ctx.fillRect(b.x, renderY, b.w, b.h);
+            
+            if (b.hits > 0) {
+                ctx.fillStyle = "#FFFFFF"; ctx.beginPath();
+                ctx.arc(b.x + b.w/2, renderY + b.h/2 - 2, 6, Math.PI, 0); ctx.fill();
+                ctx.fillRect(b.x + b.w/2 - 3, renderY + b.h/2 - 2, 6, 5);
+            }
+            ctx.strokeStyle = "#000"; ctx.lineWidth = 1.5; ctx.strokeRect(b.x, renderY, b.w, b.h);
+
+        } else {
+            // Normal altın tuğlası
+            if (b.hits > 0) {
+                if (b.glowTimer > 0) {
+                    ctx.shadowColor = "rgba(255, 240, 0, " + (b.glowTimer / 15) + ")"; ctx.shadowBlur = b.glowTimer * 2;
+                }
+                let grad = ctx.createLinearGradient(b.x, renderY, b.x, renderY + b.h);
+                if (currentLevel === 2 || isUnderground) {
+                    grad.addColorStop(0, "#D35400"); grad.addColorStop(0.4, "#BA4A00"); grad.addColorStop(1, "#5E1D00"); 
+                } else {
+                    grad.addColorStop(0, "#F4A460"); grad.addColorStop(0.4, "#CD853F"); grad.addColorStop(1, "#8B4513"); 
+                }
+                ctx.fillStyle = grad; ctx.fillRect(b.x, renderY, b.w, b.h);
+                ctx.strokeStyle = "rgba(255,255,255,0.2)"; ctx.lineWidth = 2; ctx.strokeRect(b.x + 2, renderY + 2, b.w - 4, b.h - 4);
+                ctx.shadowBlur = 0; 
+                let coinGrad = ctx.createRadialGradient(b.x + b.w/2 - 2, renderY + b.h/2 - 2, 1, b.x + b.w/2, renderY + b.h/2, 8);
+                coinGrad.addColorStop(0, "#FFFFFF"); coinGrad.addColorStop(0.3, "#FFD700"); coinGrad.addColorStop(1, "#B8860B");
+                ctx.fillStyle = coinGrad; ctx.beginPath(); ctx.arc(b.x + b.w / 2, renderY + b.h / 2, 8, 0, Math.PI * 2); ctx.fill();
+            } else {
+                let spentGrad = ctx.createLinearGradient(b.x, renderY, b.x, renderY + b.h);
+                spentGrad.addColorStop(0, "#888888"); spentGrad.addColorStop(1, "#444444");
+                ctx.fillStyle = spentGrad; ctx.fillRect(b.x, renderY, b.w, b.h);
+                ctx.strokeStyle = "#333"; ctx.lineWidth = 2; ctx.strokeRect(b.x + 2, renderY + 2, b.w - 4, b.h - 4);
+            }
+            ctx.strokeStyle = "#000"; ctx.lineWidth = 1.5; ctx.strokeRect(b.x, renderY, b.w, b.h);
+        }
+        ctx.restore();
+
+        if (b.bounceY < 0) {
+            b.bounceY += 0.8;
+            if (b.bounceY > 0) b.bounceY = 0;
+        }
+        if (b.glowTimer > 0) b.glowTimer--;
+    }
+
+    function drawCastleAndFlag() {
+        ctx.save();
+        ctx.fillStyle = "#E5E8E8";
+        ctx.fillRect(flagpole.x, flagpole.y, 6, flagpole.h);
+        ctx.fillStyle = "#F1C40F";
+        ctx.beginPath();
+        ctx.arc(flagpole.x + 3, flagpole.y - 4, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#E74C3C";
+        ctx.beginPath();
+        ctx.moveTo(flagpole.x - 30, flagY);
+        ctx.lineTo(flagpole.x, flagY - 12);
+        ctx.lineTo(flagpole.x, flagY + 12);
+        ctx.closePath();
+        ctx.fill();
+
+        // Kale Tasarımı (Kapı her iki bölümde de simsiyah olacak şekilde kaplandı!)
+        ctx.fillStyle = (currentLevel === 2) ? "#2E4053" : "#7F8C8D";
+        ctx.fillRect(castle.x, castle.y, castle.w, castle.h); 
+        ctx.fillRect(castle.x, castle.y - 15, 20, 15);
+        ctx.fillRect(castle.x + 45, castle.y - 15, 20, 15);
+        ctx.fillRect(castle.x + 90, castle.y - 15, 20, 15);
+        ctx.fillStyle = "#000000"; // Simsiyah kapı boşluğu
+        ctx.beginPath();
+        ctx.arc(castle.x + 55, castle.y + castle.h, 25, Math.PI, 0);
+        ctx.fill();
+        ctx.fillRect(castle.x + 30, castle.y + castle.h - 25, 50, 25);
+        ctx.restore();
+    }
+
+    // ANA ÇİZİM PANELİ (RENDER)
+    function draw() {
+        if (isUnderground) {
+            // Yeraltı Mağara Teması Arka Planı (Radial mor-lacivert-siyah derinlik efekti)
+            let caveGrad = ctx.createRadialGradient(canvas.width/2, canvas.height/2, 50, canvas.width/2, canvas.height/2, 450);
+            caveGrad.addColorStop(0, "#0c1322");
+            caveGrad.addColorStop(0.5, "#060912");
+            caveGrad.addColorStop(1, "#020306");
+            ctx.fillStyle = caveGrad; 
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = "rgba(43, 84, 126, 0.12)"; ctx.lineWidth = 1;
+            // İnce estetik mağara ızgara çizgileri
+            for (let i = 0; i < canvas.width; i += 40) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); ctx.stroke();
+            }
+            for (let j = 0; j < canvas.height; j += 40) {
+                ctx.beginPath(); ctx.moveTo(0, j); ctx.lineTo(canvas.width, j); ctx.stroke();
+            }
+        } else {
+            // Yeryüzü Gökyüzü Renk Geçişi
+            let skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            skyGrad.addColorStop(0, "#1F4E79");   
+            skyGrad.addColorStop(0.5, "#3A7CA5"); 
+            skyGrad.addColorStop(1, "#A2D2FF");   
+            ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        
+        ctx.save();
+        if (shakeTimer > 0) {
+            let dx = (Math.random() - 0.5) * shakeTimer;
+            let dy = (Math.random() - 0.5) * shakeTimer;
+            ctx.translate(dx, dy);
+            shakeTimer *= 0.9;
+            if (shakeTimer < 0.5) shakeTimer = 0;
+        }
+
+        // Mağara Arka Plan Süsleri (Bölüm 2 için)
+        drawUndergroundScenery();
+
+        if (!isUnderground) {
+            clouds.forEach(c => {
+                ctx.save(); ctx.translate(-camera.x * c.parallax, 0); drawCloud(c); ctx.restore();
+            });
+        }
+
+        drawHills();
+
+        ctx.save(); ctx.translate(-camera.x, 0);
+        
+        const activePlatforms = (currentLevel === 1 && isUnderground) ? undergroundPlatforms : platforms;
+        const activeBricks = (currentLevel === 1 && isUnderground) ? secretUndergroundBricks : bricks;
+        const activeCoins = (currentLevel === 1 && isUnderground) ? undergroundCoins : coins;
+        const activePipes = (currentLevel === 1 && isUnderground) ? [undergroundExitPipe] : pipes;
+
+        drawCastleAndFlag();
+        activePlatforms.forEach(p => drawPlatform(p));
+        
+        if (!isUnderground || currentLevel === 2) {
+            spikes.forEach(s => drawSpikes(s.x, s.y, s.w, s.h)); 
+        }
+
+        activePipes.forEach(p => {
+            if (p.hasPlant) drawPiranhaPlant(p.x, p.y, p);
+        });
+
+        if (player.isWarping && (!player.walkToCastle || (Math.floor(Date.now() / 100) % 2 === 0))) { 
+            drawMario(player.x, player.y);
+        }
+
+        activePipes.forEach(p => {
+            drawPipe(p);
+        });
+
+        // 1. ÇIKIŞ KATMANI: Mantar çıkarken tuğlaların arkasında çizilir.
+        if (mushroom.active && mushroom.state === 'emerging') {
+            drawMushroomItem(mushroom.x, mushroom.y);
+        }
+
+        activeBricks.forEach(b => drawBrick(b)); 
+
+        // 2. KOŞU KATMANI: Mantar koşarken tuğlaların önünde çizilir.
+        if (mushroom.active && mushroom.state === 'launched') {
+            drawMushroomItem(mushroom.x, mushroom.y);
+        }
+
+        const spin = Math.sin(Date.now() / 150);
+        activeCoins.forEach(c => {
+            if (!c.collected) {
+                ctx.save(); ctx.translate(c.x + 5, c.y + 5); ctx.scale(spin, 1);
+                
+                let coinGrad = ctx.createRadialGradient(-1, -1, 1, 0, 0, 9);
+                coinGrad.addColorStop(0, "#FFFFFF");
+                coinGrad.addColorStop(0.3, "#FFD700");
+                coinGrad.addColorStop(1, "#D35400");
+                ctx.fillStyle = coinGrad;
+                ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.fill();
+                
+                ctx.strokeStyle = "#B7950B"; ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI * 2); ctx.stroke();
+                ctx.restore();
+            }
+        });
+
+        // Canavarları Çiz
+        // Gizli yeraltı odasındayken üst dünya canavarlarının çizimi engellendi!
+        if (!(currentLevel === 1 && isUnderground)) {
+            enemies.forEach(e => {
+                if (e.alive || e.y < canvas.height + 50) {
+                    if (e.type === 'turtle') drawTurtle(e.x, e.y); 
+                    else drawMonster(e.x, e.y); 
+                }
+            });
+        }
+
+        // Aktif Alev Toplarını Çiz
+        drawFireballs();
+
+        if (!player.isWarping && (!player.walkToCastle || (Math.floor(Date.now() / 100) % 2 === 0))) { 
+            drawMario(player.x, player.y);
+        }
+
+        updateAndDrawParticles();
+
+        ctx.restore(); 
+        ctx.restore(); 
+    }
+
+    function gameLoop() {
+        update();
+        draw();
+        requestAnimationFrame(gameLoop);
+    }
+
+    function startGame() {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        document.getElementById("startScreen").classList.add("hidden");
+        executeActualReset(true);
+        gameState = "PLAYING";
+    }
+
+    function restartGame() {
+        document.getElementById("gameOverScreen").classList.add("hidden");
+        document.getElementById("victoryScreen").classList.add("hidden");
+        executeActualReset(true);
+        gameState = "PLAYING";
+    }
+
+    window.onload = function () {
+        gameLoop();
+    }
+</script>
+</body>
+</html>
